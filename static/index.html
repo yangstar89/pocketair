@@ -1162,12 +1162,13 @@
       }
     }, 1000);
 
-    setInterval(() => {
+    // Send a fresh webcam snapshot on demand (before coaching/chips/text) instead of spamming every 3.5s
+    function sendFreshFrameIfLive() {
       if (gemini.connected && vision.running) {
         const snap = vision.captureFrameBase64();
         if (snap) gemini.sendVideoFrame(snap);
       }
-    }, 3500);
+    }
 
     // UI Controls
     btnCamera.addEventListener("click", async () => {
@@ -1321,6 +1322,7 @@
         addFeedMsg("sys", "Connect AI Bandmate first!");
         return;
       }
+      sendFreshFrameIfLive();
       const prompt = buildFullTelemetryPrompt(true);
       addFeedMsg("user", "🎯 Requested live timing & motion critique");
       gemini.sendTelemetry(prompt, true);
@@ -1340,6 +1342,7 @@
           addFeedMsg("sys", "Connect AI Bandmate first!");
           return;
         }
+        sendFreshFrameIfLive();
         addFeedMsg("user", `You: ${text}`);
         gemini.sendText(`${buildFullTelemetryPrompt(false)}\nUser request: ${text}`);
       });
@@ -1354,6 +1357,7 @@
         addFeedMsg("sys", "Connect AI Bandmate first!");
         return;
       }
+      sendFreshFrameIfLive();
       addFeedMsg("user", `You: ${val}`);
       gemini.sendText(`${buildFullTelemetryPrompt(false)}\nUser request: ${val}`);
       input.value = "";

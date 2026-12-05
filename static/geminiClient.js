@@ -73,6 +73,7 @@ export class GeminiLiveClient {
     this.playCtx = null;
     this.nextPlayTime = 0;
     this.activeSources = [];
+    this.lastPlaybackEndTs = 0;
   }
 
   async connect() {
@@ -192,14 +193,17 @@ export class GeminiLiveClient {
       if (!this.connected || this.micMuted || !this.ws || this.ws.readyState !== WebSocket.OPEN) {
         return;
       }
+      // Hard echo-lockout: never stream mic while Gemini is speaking (or within 900ms tail)
+      // so laptop/stage speakers can NEVER feed Gemini's own voice back into VAD!
+      if (this.activeSources.length > 0 || performance.now() - this.lastPlaybackEndTs < 900) {
+        return;
+      }
       const inputData = e.inputBuffer.getChannelData(0);
-      // Lightweight RMS noise gate: blocks quiet room/headphone bleed while Gemini speaks
-      // (prevents duplicate VAD turns while keeping real spoken barge-in responsive!)
+      // Noise gate for busy hackathon rooms
       let sumSq = 0;
       for (let i = 0; i < inputData.length; i++) sumSq += inputData[i] * inputData[i];
       const rms = Math.sqrt(sumSq / inputData.length);
-      const minRms = this.activeSources.length > 0 ? 0.045 : 0.012;
-      if (rms < minRms) return;
+      if (rms < 0.02) return;
 
       const pcm16 = downsampleFloat32ToInt16(inputData, this.micCtx.sampleRate, 16000);
       const b64 = arrayBufferToBase64(pcm16.buffer);
@@ -260,6 +264,9 @@ export class GeminiLiveClient {
     source.onended = () => {
       const idx = this.activeSources.indexOf(source);
       if (idx !== -1) this.activeSources.splice(idx, 1);
+      if (this.activeSources.length === 0) {
+        this.lastPlaybackEndTs = performance.now();
+      }
     };
   }
 
