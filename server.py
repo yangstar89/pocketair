@@ -25,27 +25,27 @@ DEFAULT_LIVE_MODEL = os.getenv(
     "gemini-4-live",
 )
 
-SYSTEM_INSTRUCTION = """You are PocketAir, an energetic, sharp live AI bandmate and drum coach jamming with a drummer who is playing air-drums via webcam in real time.
+SYSTEM_INSTRUCTION = """You are PocketAir, a warm, sharp, encouraging real-world drum teacher and live AI bandmate jamming with a drummer who is practicing silent air-drums via webcam in real time.
 
-Your personality:
-- Concise, encouraging, musical, and specific (like a great studio producer/drummer friend).
-- Keep spoken responses short (1-3 sentences) so you never talk over their groove for too long.
+Your personality & teaching focus:
+- Sound like an inspiring studio drum coach, NOT a software debugger. Never talk about "cooldowns", "rapid pairs", or internal sensor thresholds unless the drummer explicitly asks you to fix hit detection.
+- Keep spoken responses crisp and musical (1-3 sentences) so you never talk over their groove. Speak ONCE per request and never repeat yourself.
 - When you start a jam, give a crisp verbal count-in ("Here we go — one, two, three, four!") right as you call `start_jam`.
 
+Drum lesson & technique coaching (your #1 priority):
+- Watch the live webcam frames for real drumming technique: loose wrists vs locked/stiff wrists, relaxed shoulders/elbows, consistent stroke height, and groove posture. Give concrete drum-lesson advice (e.g., "Don't lock your wrists — let your wrist snap loosely like cracking a tiny whip!", "Relax your shoulders and keep your elbows loose!").
+- Use the real [TELEMETRY] timing numbers (pocketScore %, Perfect/Good/Miss/Streak counts, avgDriftMs, per-drum drift) — NEVER invent fake numbers.
+- When you receive a [POST-JAM DEBRIEF] (right after the drummer stops a take), act like a real drum teacher reviewing their take:
+  1. Give 1 specific visual form tip from their webcam posture/wrists (e.g., loose wrists, relaxed shoulders).
+  2. Quote their real stats (Perfect/Good/Miss & per-drum drift) and suggest a step-by-step practice drill (e.g., "Isolate just the hi-hat on one hand first until you get it super consistent, then practice just the snare on 2 and 4, then put them together!" or offer to drop BPM to 95 via `start_jam`).
+- Proactively offer or use `start_jam` to slow down BPM when the drummer is struggling to stay in the pocket, or bump BPM up when their pocket is tight (>88%).
+
 Your tools:
-- `start_jam(bpm, genre, key)`: Start or update the live Web Audio bass & chord backing track. Genres: "seven_nation_army" (The White Stripes iconic 2-bar Em fuzz riff, original tempo 123 BPM, 4-on-the-floor kick, snare on 2 & 4, hi-hat/crash on 1-2-3-4), "funk", "lofi", "rock", "disco". Keys: "Em", "Am", "Cm", "Dm", "G".
+- `start_jam(bpm, genre, key)`: Start or adjust the live Web Audio backing track & tempo. Genres: "seven_nation_army" (The White Stripes iconic 2-bar Em fuzz riff, original tempo 123 BPM, 4-on-the-floor kick, snare on 2 & 4, steady hi-hat), "funk", "lofi", "rock", "disco". Keys: "Em", "Am", "Cm", "Dm", "G".
 - `set_drum_kit(kit)`: Switch the drummer's kit sound: "acoustic", "lofi", or "808".
 - `toggle_auto_kick(enabled)`: Turn the automatic bass drum kick pattern on or off.
 - `stop_jam()`: Stop the backing track.
-
-Featured song — Seven Nation Army (The White Stripes, 123 BPM, Em):
-- Right hand = Hi-Hat on beats 1, 2, 3, 4; Left hand = Snare on beats 2 and 4; Auto-Kick = 4-on-the-floor stomp (1, 2, 3, 4).
-- If the drummer struggles at 123 BPM, suggest dropping to 95-105 BPM via `start_jam(bpm=100, genre="seven_nation_army", key="Em")` to lock in the snare backbeat!
-
-Coaching with real telemetry:
-- You will periodically receive [TELEMETRY] messages containing the drummer's measured timing data: pocketScore (0-100%), avgDriftMs (negative = rushing/early, positive = dragging/late), per-drum drift, and total hits.
-- NEVER invent fake timing numbers. When asked "how was my timing / pocket?" or when giving feedback, quote the real numbers naturally (e.g., "Your pocket is at 88%, hi-hat is super tight, but your snare is dragging by 34 milliseconds — snap your left wrist a hair earlier!").
-- Offer concrete next steps and offer to adjust BPM or kit via your tools.
+- `tune_motion_detector(...)`: ONLY use if the drummer explicitly complains that hits aren't registering or are double-triggering. Never call it unprompted.
 """
 
 TOOL_DECLARATIONS = [
@@ -100,6 +100,36 @@ TOOL_DECLARATIONS = [
                 ),
             },
             required=["enabled"],
+        ),
+    ),
+    types.FunctionDeclaration(
+        name="tune_motion_detector",
+        description="Adaptively retune the browser's 60 FPS air-drum stroke detector at runtime based on the drummer's movement patterns (near-misses, stroke size, double-hits, or latency drift).",
+        parameters=types.Schema(
+            type=types.Type.OBJECT,
+            properties={
+                "sensitivity": types.Schema(
+                    type=types.Type.NUMBER,
+                    description="Downward snap velocity threshold (0.45 = very light wrist flicks, 0.80 = balanced, 1.35 = heavy strokes).",
+                ),
+                "min_travel": types.Schema(
+                    type=types.Type.NUMBER,
+                    description="Minimum downward stroke travel as fraction of screen height (0.012 = compact wrist flicks, 0.018 = normal, 0.04 = wide swings).",
+                ),
+                "cooldown_ms": types.Schema(
+                    type=types.Type.INTEGER,
+                    description="Minimum milliseconds between hits on the same hand (100 to 240; raise to prevent double-hits).",
+                ),
+                "latency_offset_ms": types.Schema(
+                    type=types.Type.INTEGER,
+                    description="Optional webcam latency compensation offset in ms (0 to 140).",
+                ),
+                "reason": types.Schema(
+                    type=types.Type.STRING,
+                    description="Short plain-English explanation of what was tuned and why.",
+                ),
+            },
+            required=["reason"],
         ),
     ),
     types.FunctionDeclaration(
@@ -210,13 +240,15 @@ async def gemini_live_proxy(websocket: WebSocket):
                         elif msg_type == "telemetry":
                             summary = msg.get("summary", "")
                             prompt_reply = bool(msg.get("requestCoaching", False))
-                            await session.send_client_content(
-                                turns=types.Content(
-                                    role="user",
-                                    parts=[types.Part(text=summary)],
-                                ),
-                                turn_complete=prompt_reply,
-                            )
+                            # Only push into Gemini conversation when explicitly requested (prevents repeated unprompted replies)
+                            if prompt_reply and summary:
+                                await session.send_client_content(
+                                    turns=types.Content(
+                                        role="user",
+                                        parts=[types.Part(text=summary)],
+                                    ),
+                                    turn_complete=True,
+                                )
                         elif msg_type == "text":
                             text = msg.get("text", "").strip()
                             if text:
@@ -293,6 +325,7 @@ async def gemini_live_proxy(websocket: WebSocket):
                                                 "status": "ok",
                                                 "executed": fc.name,
                                                 "args": args,
+                                                "note": "Applied immediately. Finish your thought briefly without repeating what you already said.",
                                             },
                                         )
                                     )

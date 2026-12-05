@@ -22,7 +22,7 @@
     * { box-sizing: border-box; margin: 0; padding: 0; }
     body {
       font-family: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-      background: var(--bg);
+      background: radial-gradient(circle at 20% 0%, #0f172a 0%, #050811 65%);
       color: var(--text);
       height: 100vh;
       display: flex;
@@ -34,8 +34,9 @@
       align-items: center;
       justify-content: space-between;
       padding: 10px 18px;
-      background: var(--panel);
-      border-bottom: 1px solid var(--border);
+      background: rgba(15, 23, 42, 0.92);
+      backdrop-filter: blur(12px);
+      border-bottom: 1px solid rgba(56, 189, 248, 0.14);
     }
     .brand {
       display: flex;
@@ -77,7 +78,15 @@
       border-radius: 50%;
       background: var(--muted);
     }
-    .dot.live { background: var(--green); box-shadow: 0 0 8px var(--green); }
+    .dot.live {
+      background: var(--green);
+      box-shadow: 0 0 10px var(--green);
+      animation: livePulse 1.8s infinite;
+    }
+    @keyframes livePulse {
+      0%, 100% { box-shadow: 0 0 6px var(--green); opacity: 1; }
+      50% { box-shadow: 0 0 14px var(--green); opacity: 0.72; }
+    }
     .dot.warn { background: var(--amber); }
 
     main {
@@ -191,6 +200,19 @@
       transition: left 0.12s ease-out;
     }
 
+    .score-hud {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-size: 0.78rem;
+      font-weight: 800;
+      font-variant-numeric: tabular-nums;
+    }
+    .score-hud .s-perf { color: var(--green); }
+    .score-hud .s-good { color: var(--cyan); }
+    .score-hud .s-miss { color: var(--red); }
+    .score-hud .s-streak { color: var(--amber); }
+
     /* Beat pulse dots */
     .beat-dots {
       display: flex;
@@ -214,18 +236,17 @@
       box-shadow: 0 0 10px var(--pink);
     }
 
-    /* Calibration Overlay */
+    /* Calibration Overlay — parked cleanly at top-left so center falling note lanes are 100% unobstructed */
     .cal-overlay {
       position: absolute;
       top: 74px;
-      left: 50%;
-      transform: translateX(-50%);
-      width: min(440px, 90%);
-      background: rgba(7, 11, 20, 0.9);
+      left: 14px;
+      width: min(300px, 85%);
+      background: rgba(7, 11, 20, 0.88);
       backdrop-filter: blur(12px);
       border: 1px solid rgba(56, 189, 248, 0.45);
       border-radius: 14px;
-      padding: 14px 18px;
+      padding: 12px 14px;
       text-align: center;
       z-index: 20;
       box-shadow: 0 12px 36px rgba(0, 0, 0, 0.55);
@@ -263,6 +284,62 @@
     }
     .cal-pill.visible { display: inline-flex; align-items: center; gap: 4px; }
 
+    /* Interactive Kit Map & Tutorial Modal */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(2, 6, 23, 0.82);
+      backdrop-filter: blur(8px);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      z-index: 100;
+      padding: 16px;
+    }
+    .modal-backdrop.open { display: flex; }
+    .modal-card {
+      background: var(--panel);
+      border: 1px solid rgba(56, 189, 248, 0.35);
+      border-radius: 16px;
+      width: min(780px, 96vw);
+      max-height: 90vh;
+      overflow-y: auto;
+      padding: 20px 24px;
+      box-shadow: 0 20px 60px rgba(0, 0, 0, 0.65);
+    }
+    .modal-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 14px;
+    }
+    .modal-head h2 { font-size: 1.15rem; }
+    .tut-grid {
+      display: grid;
+      grid-template-columns: 1.15fr 1fr;
+      gap: 18px;
+      align-items: center;
+    }
+    .kit-svg-wrap {
+      background: #070b14;
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 10px;
+      text-align: center;
+    }
+    .kit-svg-wrap svg { width: 100%; height: auto; display: block; }
+    .kit-pad { cursor: pointer; transition: transform 0.1s, filter 0.1s; transform-box: fill-box; transform-origin: center; }
+    .kit-pad:hover { filter: brightness(1.25); }
+    .kit-pad:active { transform: scale(0.95); }
+    .tut-steps { display: flex; flex-direction: column; gap: 10px; font-size: 0.84rem; line-height: 1.45; color: #cbd5e1; }
+    .tut-step {
+      background: var(--panel-2);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 9px 12px;
+    }
+    .tut-step b { color: #fff; }
+
     /* Controls Bar */
     .controls-bar {
       display: flex;
@@ -286,16 +363,18 @@
       cursor: pointer;
       transition: all 0.15s;
     }
-    button:hover { border-color: var(--cyan); }
+    button:hover { border-color: var(--cyan); transform: translateY(-1px); }
     button.primary {
       background: linear-gradient(135deg, #2563eb, #0ea5e9);
       border-color: transparent;
       color: #fff;
+      box-shadow: 0 4px 14px rgba(14, 165, 233, 0.3);
     }
     button.ai-btn {
       background: linear-gradient(135deg, #7c3aed, #ec4899);
       border-color: transparent;
       color: #fff;
+      box-shadow: 0 4px 14px rgba(236, 72, 153, 0.28);
     }
     button.active {
       background: #064e3b;
@@ -380,6 +459,9 @@
       flex-direction: column;
       gap: 8px;
     }
+    .feed::-webkit-scrollbar { width: 6px; }
+    .feed::-webkit-scrollbar-track { background: transparent; }
+    .feed::-webkit-scrollbar-thumb { background: #1e293b; border-radius: 999px; }
     .msg {
       padding: 8px 10px;
       border-radius: 10px;
@@ -399,8 +481,10 @@
       background: rgba(52, 211, 153, 0.12);
       border: 1px solid rgba(52, 211, 153, 0.35);
       font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
-      font-size: 0.75rem;
+      font-size: 0.73rem;
       color: var(--green);
+      overflow-wrap: anywhere;
+      word-break: break-word;
     }
     .msg.sys {
       color: var(--muted);
@@ -437,9 +521,10 @@
   <header>
     <div class="brand">
       <span>🥁 PocketAir</span>
-      <span class="brand-badge">Gemini Live Audio + 60 FPS CV</span>
+      <span class="brand-badge">Gemini 4 Live Audio + 60 FPS CV</span>
     </div>
     <div class="header-status">
+      <button id="btnTutorial" style="padding: 4px 10px; font-size: 0.78rem;">📖 Kit &amp; Tutorial</button>
       <span class="kbd-tip">Keys: <b>Space</b>=Kick · <b>A/S/D/F</b>=Pads</span>
       <div class="pill">
         <span id="geminiDot" class="dot"></span>
@@ -458,9 +543,9 @@
         <div id="placeholder" class="stage-placeholder">
           <h2>Zero-Gear Air Drum Studio</h2>
           <p>
-            Click <b>Start Camera</b> for natural crossed-hand air drumming — snap your
-            <b id="hihatHandText">Right Hand</b> for <b>Hi-Hat</b> and <b id="snareHandText">Left Hand</b> for <b>Snare</b> (no aiming at circles!),
-            backed by <b>Auto-Kick</b> and your live <b>Gemini AI Bandmate</b>.
+            Click <b>Start Camera</b> for spatial air drumming — strike in the
+            <b>Left Zone</b> for <b>Hi-Hat</b> and <b>Center Zone</b> for <b>Snare</b> with either hand,
+            backed by <b>Auto-Kick</b> and your live <b>Gemini 4 AI Bandmate</b>.
           </p>
         </div>
 
@@ -484,6 +569,12 @@
                 <div class="drift-center"></div>
                 <div id="driftMarker" class="drift-marker"></div>
               </div>
+            </div>
+            <div class="score-hud" title="Live rhythm accuracy counts">
+              <span class="s-perf">✨ <span id="cntPerfect">0</span></span>
+              <span class="s-good">👍 <span id="cntGood">0</span></span>
+              <span class="s-miss">✕ <span id="cntMiss">0</span></span>
+              <span class="s-streak">🔥 <span id="cntStreak">0</span>x</span>
             </div>
           </div>
 
@@ -543,8 +634,9 @@
 
         <button id="btnAutoKick" class="active" title="Automatic bass drum pattern">🦶 Auto-Kick: ON</button>
         <button id="btnGuide" class="active" title="Show falling rhythm-game notes for Hi-Hat, Snare & Kick">🎮 Guide: ON</button>
+        <button id="btnViewMode" title="Switch between Webcam Spatial View and Behind-Drummer 3D Bird's-Eye Skeleton">🦅 3D Bird's-Eye</button>
         <button id="btnLegKick" title="Use MediaPipe Pose to detect right-leg/knee stomp">🦵 Leg Cam: OFF</button>
-        <button id="btnSwapHands" title="Swap Left/Right hand roles">⇄ R:Hi-Hat · L:Snare</button>
+        <button id="btnSkeleton" class="active" title="Show glowing 21-point hand bones">🦴 Bones: ON</button>
 
         <div class="slider-group">
           <span>Strike Sens</span>
@@ -570,8 +662,8 @@
         <div class="hints-title">Say out loud (or click to test)</div>
         <div class="chip-list">
           <span class="chip" data-prompt="Play Seven Nation Army at 123 BPM in E minor and count me in!">🎸 Seven Nation Army (123)</span>
-          <span class="chip" data-prompt="Slow Seven Nation Army down to 100 BPM so I can practice the snare on 2 and 4.">🐢 Practice at 100 BPM</span>
-          <span class="chip" data-prompt="How was my pocket and snare timing? Be specific with my exact ms drift.">🎯 How's my pocket?</span>
+          <span class="chip" data-prompt="Slow Seven Nation Army down to 95 BPM so I can practice the snare on 2 and 4.">🐢 Slow to 95 BPM</span>
+          <span class="chip" data-prompt="Watch my hands and posture on camera — give me a real drum technique tip (wrists, elbows, posture) and coach my pocket!">🥁 Technique &amp; Posture Coach</span>
           <span class="chip" data-prompt="Turn off auto kick so I can stomp the 4-on-the-floor kick myself!">🦶 Manual Kick Mode</span>
         </div>
       </div>
@@ -589,6 +681,79 @@
     </aside>
   </main>
 
+  <!-- Interactive Top-Down Drum Kit Layout & Tutorial Modal -->
+  <div id="tutorialModal" class="modal-backdrop">
+    <div class="modal-card">
+      <div class="modal-head">
+        <h2>🥁 PocketAir Drum Kit Layout &amp; Quick Tutorial</h2>
+        <button id="btnCloseTutorial">✕ Close</button>
+      </div>
+      <div class="tut-grid">
+        <div class="kit-svg-wrap">
+          <svg viewBox="0 0 380 300" xmlns="http://www.w3.org/2000/svg">
+            <text x="190" y="20" text-anchor="middle" fill="#94a3b8" font-size="11" font-weight="700">TOP-DOWN DRUM KIT (CLICK ANY DRUM TO HEAR IT)</text>
+            <!-- Bass / Kick Drum -->
+            <g class="kit-pad" data-drum="kick">
+              <rect x="135" y="42" width="110" height="58" rx="10" fill="#064e3b" stroke="#34d399" stroke-width="2.5"/>
+              <text x="190" y="69" text-anchor="middle" fill="#fff" font-size="12" font-weight="800">KICK / BASS</text>
+              <text x="190" y="85" text-anchor="middle" fill="#34d399" font-size="9" font-weight="600">Auto / Space / Leg</text>
+            </g>
+            <!-- Crash Cymbal (High Right) -->
+            <g class="kit-pad" data-drum="crash">
+              <circle cx="315" cy="84" r="44" fill="#451a03" stroke="#fbbf24" stroke-width="2.5"/>
+              <circle cx="315" cy="84" r="9" fill="#fbbf24" opacity="0.5"/>
+              <text x="315" y="81" text-anchor="middle" fill="#fff" font-size="11" font-weight="800">CRASH</text>
+              <text x="315" y="96" text-anchor="middle" fill="#fbbf24" font-size="8.5" font-weight="600">High Right</text>
+            </g>
+            <!-- Hi-Hat (Left) -->
+            <g class="kit-pad" data-drum="hihat">
+              <circle cx="72" cy="148" r="40" fill="#0c4a6e" stroke="#38bdf8" stroke-width="2.5"/>
+              <circle cx="72" cy="148" r="8" fill="#38bdf8" opacity="0.5"/>
+              <text x="72" y="145" text-anchor="middle" fill="#fff" font-size="12" font-weight="800">HI-HAT</text>
+              <text x="72" y="160" text-anchor="middle" fill="#38bdf8" font-size="8.5" font-weight="600">Left Zone</text>
+            </g>
+            <!-- Snare Drum (Center-Left between knees) -->
+            <g class="kit-pad" data-drum="snare">
+              <circle cx="168" cy="168" r="44" fill="#500724" stroke="#f472b6" stroke-width="2.5"/>
+              <text x="168" y="165" text-anchor="middle" fill="#fff" font-size="12" font-weight="800">SNARE</text>
+              <text x="168" y="180" text-anchor="middle" fill="#f472b6" font-size="8.5" font-weight="600">Center Zone</text>
+            </g>
+            <!-- Floor Tom (Right) -->
+            <g class="kit-pad" data-drum="tom">
+              <circle cx="272" cy="176" r="45" fill="#2e1065" stroke="#a78bfa" stroke-width="2.5"/>
+              <text x="272" y="173" text-anchor="middle" fill="#fff" font-size="11.5" font-weight="800">FLOOR TOM</text>
+              <text x="272" y="188" text-anchor="middle" fill="#a78bfa" font-size="8.5" font-weight="600">Right Zone</text>
+            </g>
+            <!-- Kick Pedal -->
+            <rect x="206" y="106" width="18" height="36" rx="4" fill="#1e293b" stroke="#34d399" stroke-width="1.5"/>
+            <!-- Drummer Throne -->
+            <circle cx="195" cy="252" r="28" fill="#0f172a" stroke="#64748b" stroke-width="2"/>
+            <text x="195" y="256" text-anchor="middle" fill="#94a3b8" font-size="10" font-weight="700">YOU</text>
+          </svg>
+        </div>
+
+        <div class="tut-steps">
+          <div class="tut-step">
+            <b>1. Start Camera &amp; Calibrate (6s):</b><br/>
+            Click <b>📷 Start Camera</b>. Optionally hit <b>🎛 Calibrate</b> and snap on the falling notes to tune sensitivity &amp; webcam latency.
+          </div>
+          <div class="tut-step">
+            <b>2. Spatial Air-Drumming (Either Hand!):</b><br/>
+            Strike downward with loose wrists — <b>Left</b> = Hi-Hat, <b>Center</b> = Snare, <b>Right</b> = Floor Tom, <b>High Right</b> = Crash.
+          </div>
+          <div class="tut-step">
+            <b>3. Jam with Seven Nation Army:</b><br/>
+            Click <b>▶ Start Jam</b> (or ask Gemini!). Follow the falling notes on the 4-lane highway and rack up <b>✨ PERFECT</b> streaks!
+          </div>
+          <div class="tut-step">
+            <b>4. Live Gemini 4 Drum Teacher:</b><br/>
+            Click <b>⚡ Connect AI Bandmate</b> to talk hands-free (<i>"Slow down to 95 BPM!"</i>) — and hit <b>⏹ Stop Jam</b> for an automatic form &amp; timing debrief!
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
   <script type="module">
     import { AudioEngine } from "/static/audioEngine.js";
     import { VisionEngine } from "/static/visionEngine.js";
@@ -602,6 +767,10 @@
     const pocketScoreEl = document.getElementById("pocketScore");
     const avgDriftEl = document.getElementById("avgDrift");
     const driftMarkerEl = document.getElementById("driftMarker");
+    const cntPerfectEl = document.getElementById("cntPerfect");
+    const cntGoodEl = document.getElementById("cntGood");
+    const cntMissEl = document.getElementById("cntMiss");
+    const cntStreakEl = document.getElementById("cntStreak");
     const grooveLabelEl = document.getElementById("grooveLabel");
     const fpsValEl = document.getElementById("fpsVal");
     const feedEl = document.getElementById("feed");
@@ -620,10 +789,9 @@
     const selGenre = document.getElementById("selGenre");
     const btnAutoKick = document.getElementById("btnAutoKick");
     const btnGuide = document.getElementById("btnGuide");
+    const btnViewMode = document.getElementById("btnViewMode");
     const btnLegKick = document.getElementById("btnLegKick");
-    const btnSwapHands = document.getElementById("btnSwapHands");
-    const hihatHandText = document.getElementById("hihatHandText");
-    const snareHandText = document.getElementById("snareHandText");
+    const btnSkeleton = document.getElementById("btnSkeleton");
     const sensSlider = document.getElementById("sensSlider");
 
     const btnConnectAI = document.getElementById("btnConnectAI");
@@ -699,6 +867,13 @@
       const clamped = Math.max(-80, Math.min(80, t.avgDriftMs));
       const pct = 50 + (clamped / 80) * 45;
       driftMarkerEl.style.left = `${pct}%`;
+
+      if (t.stats) {
+        cntPerfectEl.textContent = String(t.stats.perfect);
+        cntGoodEl.textContent = String(t.stats.good);
+        cntMissEl.textContent = String(t.stats.miss);
+        cntStreakEl.textContent = String(t.stats.streak);
+      }
     }
 
     // Calibration state (measures webcam+CV latency, virtual drumhead Y, and strike velocity)
@@ -731,6 +906,9 @@
         predictionLookaheadMs: cal.predictionLookaheadMs,
         enabled: true,
       });
+      if (typeof cal.minTravel === "number") {
+        vision.tuneDetector({ min_travel: cal.minTravel });
+      }
       if (typeof cal.sensitivity === "number") {
         sensSlider.value = String(cal.sensitivity);
       }
@@ -753,6 +931,7 @@
       }
       const offsets = calSamples.map((s) => s.offsetMs);
       const vys = calSamples.map((s) => s.rawVy).filter((v) => typeof v === "number" && v > 0);
+      const travels = calSamples.map((s) => s.travel).filter((t) => typeof t === "number" && t > 0);
       const ys = calSamples.map((s) => s.tipY).filter((y) => typeof y === "number");
 
       const latencyOffsetMs = Math.max(0, Math.min(140, Math.round(median(offsets))));
@@ -760,16 +939,29 @@
         latencyOffsetMs >= 15 ? Math.max(15, Math.min(45, Math.round(latencyOffsetMs * 0.65))) : 0;
       const strikePlaneY = ys.length ? Number(median(ys).toFixed(3)) : null;
       const sensitivity = vys.length
-        ? Math.max(0.5, Math.min(1.35, Math.round(median(vys) * 0.52 * 20) / 20))
+        ? Math.max(0.65, Math.min(1.4, Math.round(median(vys) * 0.62 * 20) / 20))
         : vision.sensitivity;
+      const minTravel = travels.length
+        ? Math.max(0.016, Math.min(0.055, Number((median(travels) * 0.52).toFixed(3))))
+        : vision.minTravel;
 
-      const cal = { latencyOffsetMs, predictionLookaheadMs, strikePlaneY, sensitivity };
+      const cal = { latencyOffsetMs, predictionLookaheadMs, strikePlaneY, sensitivity, minTravel };
       try {
         localStorage.setItem(CAL_STORAGE_KEY, JSON.stringify(cal));
       } catch {}
 
       stopCalibration();
+      vision.tuneDetector({ min_travel: minTravel });
       applySavedCalibration(cal, true);
+
+      // Sync calibrated baseline + motion telemetry to Gemini 4 Live if connected
+      if (gemini.connected) {
+        const m = vision.getMotionTelemetry();
+        gemini.sendTelemetry(
+          `[CALIBRATION COMPLETE] MeasuredLatency=${latencyOffsetMs}ms | Sensitivity=${sensitivity} | MinTravel=${(minTravel * 100).toFixed(1)}% | AvgPeakVy=${m.avgPeakVy} | AvgTravel=${(m.avgTravel * 100).toFixed(1)}% | NearMisses=${m.nearMisses}`,
+          false
+        );
+      }
     }
 
     function stopCalibration() {
@@ -821,6 +1013,7 @@
       calSamples.push({
         offsetMs,
         rawVy: meta?.rawVy ?? null,
+        travel: meta?.travel ?? null,
         tipY: meta?.tipY ?? null,
       });
       updateCalDots();
@@ -838,7 +1031,7 @@
       }
     });
 
-    vision.getUpcomingNotes = () => audio.getUpcomingNotes(1.6, 0.14);
+    vision.getUpcomingNotes = () => audio.getUpcomingNotes(2.0, 0.14);
     vision.isAutoKick = () => audio.autoKick;
 
     // Load saved calibration from localStorage if available
@@ -896,6 +1089,22 @@
           audio.setKit(args.kit);
         } else if (name === "toggle_auto_kick") {
           audio.setAutoKick(args.enabled);
+        } else if (name === "tune_motion_detector") {
+          vision.tuneDetector({
+            sensitivity: args.sensitivity,
+            min_travel: args.min_travel,
+            cooldown_ms: args.cooldown_ms,
+          });
+          if (typeof args.sensitivity === "number") {
+            sensSlider.value = String(vision.sensitivity);
+          }
+          if (typeof args.latency_offset_ms === "number") {
+            audio.setCalibrationOffsetMs(args.latency_offset_ms);
+          }
+          addFeedMsg(
+            "sys",
+            `🧠 AI Auto-Tuned: Sens=${vision.sensitivity.toFixed(2)}, MinTravel=${(vision.minTravel * 100).toFixed(1)}%, Cooldown=${vision.hihatCooldownMs}ms (${args.reason || "adapted to your movement"})`
+          );
         } else if (name === "stop_jam") {
           audio.stopJam();
         }
@@ -906,12 +1115,15 @@
       },
     });
 
-    // Periodically feed real timing telemetry + optional posture snapshot to Gemini while jamming
-    setInterval(() => {
-      if (gemini.connected && audio.isPlaying && audio.hits.length >= 4) {
-        gemini.sendTelemetry(audio.getTelemetryPrompt(false), false);
-      }
-    }, 6000);
+    function buildFullTelemetryPrompt(requestCoaching = false) {
+      const base = audio.getTelemetryPrompt(requestCoaching);
+      const m = vision.getMotionTelemetry();
+      const motionLine = `[MOTION] Samples=${m.samples} | AvgPeakVy=${m.avgPeakVy} | AvgTravel=${(m.avgTravel * 100).toFixed(1)}% | NearMisses=${m.nearMisses} | RapidPairs=${m.rapidPairs} | Params(sens=${m.sensitivity}, minTravel=${m.minTravel}, cooldownMs=${m.cooldownMs})`;
+      return `${base}\n${motionLine}`;
+    }
+
+    // Attach fresh [TELEMETRY] + [MOTION] context directly when user clicks a chip or sends text
+    // (No background 6s text polling -> Gemini speaks ONCE per request and never repeats itself!)
 
     setInterval(() => {
       if (gemini.connected && vision.running) {
@@ -948,9 +1160,24 @@
     btnJam.addEventListener("click", () => {
       if (calActive) stopCalibration();
       if (audio.isPlaying) {
+        const hadHits = audio.hits.length >= 4;
+        const debriefTelemetry = hadHits ? buildFullTelemetryPrompt(false) : null;
         audio.stopJam();
+        // Automatic post-jam drum teacher debrief when stopping a take!
+        if (gemini.connected && hadHits && debriefTelemetry) {
+          if (vision.running) {
+            const snap = vision.captureFrameBase64();
+            if (snap) gemini.sendVideoFrame(snap);
+          }
+          addFeedMsg("user", "🥁 Finished take — Gemini reviewing form & timing...");
+          gemini.sendTelemetry(
+            `[POST-JAM DEBRIEF]\n${debriefTelemetry}\nI just finished that take! Comment briefly on my wrist/posture form from the camera and give me a concrete next practice step (like isolating hi-hat first, then snare, then combining, or slowing down BPM).`,
+            true
+          );
+        }
       } else {
         audio.startJam({ bpm: audio.bpm, genre: selGenre.value, key: audio.key });
+        updateTelemetryHud();
       }
       updateGrooveHud();
     });
@@ -1003,6 +1230,18 @@
       btnGuide.classList.toggle("active", vision.noteHighwayEnabled);
     });
 
+    btnViewMode.addEventListener("click", async () => {
+      const next = vision.viewMode === "cam" ? "birdseye" : "cam";
+      btnViewMode.disabled = true;
+      try {
+        await vision.setViewMode(next, (msg) => addFeedMsg("sys", msg));
+        btnViewMode.classList.toggle("active", next === "birdseye");
+        btnViewMode.textContent = next === "birdseye" ? "📷 Back to Cam" : "🦅 3D Bird's-Eye";
+      } finally {
+        btnViewMode.disabled = false;
+      }
+    });
+
     btnLegKick.addEventListener("click", async () => {
       const next = !vision.legKickEnabled;
       btnLegKick.disabled = true;
@@ -1020,14 +1259,10 @@
       }
     });
 
-    btnSwapHands.addEventListener("click", () => {
-      const next = !vision.swapHands;
-      vision.setSwapHands(next);
-      btnSwapHands.classList.toggle("active", next);
-      btnSwapHands.textContent = next ? "⇄ L:Hi-Hat · R:Snare" : "⇄ R:Hi-Hat · L:Snare";
-      if (hihatHandText) hihatHandText.textContent = next ? "Left Hand" : "Right Hand";
-      if (snareHandText) snareHandText.textContent = next ? "Right Hand" : "Left Hand";
-      addFeedMsg("sys", next ? "Swapped hands (Left = Hi-Hat, Right = Snare)" : "Standard hands (Right = Hi-Hat, Left = Snare)");
+    btnSkeleton.addEventListener("click", () => {
+      vision.showSkeleton = !vision.showSkeleton;
+      btnSkeleton.classList.toggle("active", vision.showSkeleton);
+      btnSkeleton.textContent = vision.showSkeleton ? "🦴 Bones: ON" : "🦴 Bones: OFF";
     });
 
     sensSlider.addEventListener("input", () => {
@@ -1048,8 +1283,8 @@
         addFeedMsg("sys", "Connect AI Bandmate first!");
         return;
       }
-      const prompt = audio.getTelemetryPrompt(true);
-      addFeedMsg("user", "🎯 Requested live timing critique");
+      const prompt = buildFullTelemetryPrompt(true);
+      addFeedMsg("user", "🎯 Requested live timing & motion critique");
       gemini.sendTelemetry(prompt, true);
     });
 
@@ -1068,7 +1303,7 @@
           return;
         }
         addFeedMsg("user", `You: ${text}`);
-        gemini.sendText(text);
+        gemini.sendText(`${buildFullTelemetryPrompt(false)}\nUser request: ${text}`);
       });
     });
 
@@ -1082,7 +1317,7 @@
         return;
       }
       addFeedMsg("user", `You: ${val}`);
-      gemini.sendText(val);
+      gemini.sendText(`${buildFullTelemetryPrompt(false)}\nUser request: ${val}`);
       input.value = "";
     });
 
@@ -1102,6 +1337,25 @@
       } else if (e.key.toLowerCase() === "f") {
         audio.triggerDrum("crash", 0.9, false);
       }
+    });
+
+    // Tutorial & Interactive Top-Down Kit Map Modal
+    const tutorialModal = document.getElementById("tutorialModal");
+    document.getElementById("btnTutorial").addEventListener("click", () => {
+      tutorialModal.classList.add("open");
+    });
+    document.getElementById("btnCloseTutorial").addEventListener("click", () => {
+      tutorialModal.classList.remove("open");
+    });
+    tutorialModal.addEventListener("click", (e) => {
+      if (e.target === tutorialModal) tutorialModal.classList.remove("open");
+    });
+    tutorialModal.querySelectorAll(".kit-pad").forEach((pad) => {
+      pad.addEventListener("click", () => {
+        const drum = pad.getAttribute("data-drum");
+        audio.ensureContext();
+        audio.triggerDrum(drum, 0.9, true);
+      });
     });
 
     updateGrooveHud();

@@ -193,6 +193,14 @@ export class GeminiLiveClient {
         return;
       }
       const inputData = e.inputBuffer.getChannelData(0);
+      // Lightweight RMS noise gate: blocks quiet room/headphone bleed while Gemini speaks
+      // (prevents duplicate VAD turns while keeping real spoken barge-in responsive!)
+      let sumSq = 0;
+      for (let i = 0; i < inputData.length; i++) sumSq += inputData[i] * inputData[i];
+      const rms = Math.sqrt(sumSq / inputData.length);
+      const minRms = this.activeSources.length > 0 ? 0.045 : 0.012;
+      if (rms < minRms) return;
+
       const pcm16 = downsampleFloat32ToInt16(inputData, this.micCtx.sampleRate, 16000);
       const b64 = arrayBufferToBase64(pcm16.buffer);
       this.ws.send(JSON.stringify({ type: "audio", data: b64 }));

@@ -15,28 +15,53 @@ function midiToFreq(midi) {
 // 16-step or 32-step patterns: bass intervals (semitones from root, null = rest), chord steps, auto-kick steps
 const GENRE_PATTERNS = {
   seven_nation_army: {
-    steps: 32,
-    // Iconic 2-bar White Stripes riff in Em (123 BPM):
-    // Bar 1: E (dotted 1/4) - E (1/8) - G - E - D | Bar 2: C (half) - B (half)
+    steps: 128,
+    // Authentic 8-bar White Stripes progression in Em (123 BPM):
+    // Bars 1-6 (steps 0..95): 3 full repeats of the iconic 2-bar Em fuzz riff (E - E - G - E - D | C - B)
+    // Bar 7 (steps 96..111):  Driving G 8th-note build-up with Floor Tom
+    // Bar 8 (steps 112..127): Driving A 8th-note crescendo -> CRASH on beat 1!
     bass: [
+      // Riff 1 (Bars 1-2: 0..31)
       0, null, null, null, null, null, 0, null, 3, null, null, 0, null, null, -2, null,
       -4, null, null, null, null, null, null, null, -5, null, null, null, null, null, null, null,
+      // Riff 2 (Bars 3-4: 32..63)
+      0, null, null, null, null, null, 0, null, 3, null, null, 0, null, null, -2, null,
+      -4, null, null, null, null, null, null, null, -5, null, null, null, null, null, null, null,
+      // Riff 3 (Bars 5-6: 64..95)
+      0, null, null, null, null, null, 0, null, 3, null, null, 0, null, null, -2, null,
+      -4, null, null, null, null, null, null, null, -5, null, null, null, null, null, null, null,
+      // Bar 7 (96..111): Driving G build-up
+      3, null, 3, null, 3, null, 3, null, 3, null, 3, null, 3, null, 3, null,
+      // Bar 8 (112..127): Driving A crescendo into Crash!
+      5, null, 5, null, 5, null, 5, null, 5, null, 5, null, 5, null, 5, null,
     ],
-    // Note durations in 16th-note steps for sustained fuzz riff
     bassDur: {
-      0: 5.5,
-      6: 1.8,
-      8: 2.7,
-      11: 2.7,
-      14: 1.9,
-      16: 7.4,
-      24: 7.4,
+      0: 5.5, 6: 1.8, 8: 2.7, 11: 2.7, 14: 1.9, 16: 7.4, 24: 7.4,
+      32: 5.5, 38: 1.8, 40: 2.7, 43: 2.7, 46: 1.9, 48: 7.4, 56: 7.4,
+      64: 5.5, 70: 1.8, 72: 2.7, 75: 2.7, 78: 1.9, 80: 7.4, 88: 7.4,
     },
-    chords: [0, 16, 24], // Subtle power-chord reinforcement on downbeats & B
-    // Meg White's iconic four-on-the-floor stomp (beats 1, 2, 3, 4)
-    kick: [0, 4, 8, 12, 16, 20, 24, 28],
-    hihat: [0, 4, 8, 12, 16, 20, 24, 28],
-    snare: [4, 12, 20, 28],
+    chords: [0, 16, 24, 32, 48, 56, 64, 80, 88, 96, 112],
+    // Four-on-the-floor kick stomp across all 8 bars
+    kick: [
+      0, 4, 8, 12, 16, 20, 24, 28,
+      32, 36, 40, 44, 48, 52, 56, 60,
+      64, 68, 72, 76, 80, 84, 88, 92,
+      96, 100, 104, 108, 112, 116, 120, 124,
+    ],
+    hihat: [
+      0, 4, 8, 12, 16, 20, 24, 28,
+      32, 36, 40, 44, 48, 52, 56, 60,
+      64, 68, 72, 76, 80, 84, 88, 92,
+    ],
+    snare: [
+      4, 12, 20, 28,
+      36, 44, 52, 60,
+      68, 76, 84, 92,
+      100, 108, 116, 124,
+    ],
+    // Floor Tom build-up in Bars 7-8 + Crash on Beat 1!
+    tom: [96, 100, 104, 108, 112, 114, 116, 118, 120, 122, 124, 126],
+    crash: [0],
     minor: true,
     fuzzBass: true,
   },
@@ -107,9 +132,10 @@ export class AudioEngine {
     this.gridAnchorTime = 0;
     this.schedulerTimer = null;
 
-    // Telemetry & calibration state
+    // Telemetry, gamification & calibration state
     this.hits = []; // { drum, driftMs, time, velocity }
     this.maxHitsWindow = 40;
+    this.stats = { perfect: 0, good: 0, miss: 0, streak: 0, bestStreak: 0 };
     this.calibrationOffsetMs = 0; // Measured webcam+CV latency offset (ms)
     this.calTimer = null;
     this.calBeatTimes = []; // Exact AudioContext timestamps of active calibration clicks
@@ -179,11 +205,32 @@ export class AudioEngine {
     this.nextStepTime = this.ctx.currentTime + 0.08;
     this.gridAnchorTime = this.nextStepTime;
     this.hits = [];
+    this.stats = { perfect: 0, good: 0, miss: 0, streak: 0, bestStreak: 0 };
 
     this.schedulerTimer = setInterval(() => this._scheduler(), 25);
   }
 
+  getCalibrationNotes(lookaheadSec = 2.0, lookbehindSec = 0.14) {
+    if (!this.calTimer || !this.ctx || !this.calBeatDur) return [];
+    const now = this.ctx.currentTime;
+    const minK = Math.max(0, Math.floor((now - lookbehindSec - this.calFirstActiveTime) / this.calBeatDur));
+    const maxK = Math.ceil((now + lookaheadSec - this.calFirstActiveTime) / this.calBeatDur);
+    const notes = [];
+    for (let k = minK; k <= maxK; k++) {
+      const noteTime = this.calFirstActiveTime + k * this.calBeatDur;
+      const timeUntil = noteTime - now;
+      if (timeUntil < -lookbehindSec || timeUntil > lookaheadSec) continue;
+      // Show notes in both Hi-Hat and Snare lanes so user can snap either hand on each click
+      notes.push({ drum: "hihat", timeUntil, step: k });
+      notes.push({ drum: "snare", timeUntil, step: k });
+    }
+    return notes;
+  }
+
   getUpcomingNotes(lookaheadSec = 1.8, lookbehindSec = 0.14) {
+    if (!this.isPlaying && this.calTimer) {
+      return this.getCalibrationNotes(lookaheadSec, lookbehindSec);
+    }
     if (!this.isPlaying || !this.ctx) return [];
     const pattern = GENRE_PATTERNS[this.genre] || GENRE_PATTERNS.seven_nation_army;
     const totalSteps = pattern.steps || 16;
@@ -200,6 +247,8 @@ export class AudioEngine {
     const hihatSet = new Set(pattern.hihat || []);
     const snareSet = new Set(pattern.snare || []);
     const kickSet = new Set(pattern.kick || []);
+    const tomSet = new Set(pattern.tom || []);
+    const crashSet = new Set(pattern.crash || []);
 
     const notes = [];
     for (let d = minDelta; d <= maxDelta; d++) {
@@ -211,6 +260,8 @@ export class AudioEngine {
       if (hihatSet.has(step)) notes.push({ drum: "hihat", timeUntil, step });
       if (snareSet.has(step)) notes.push({ drum: "snare", timeUntil, step });
       if (kickSet.has(step)) notes.push({ drum: "kick", timeUntil, step });
+      if (tomSet.has(step)) notes.push({ drum: "tom", timeUntil, step });
+      if (crashSet.has(step)) notes.push({ drum: "crash", timeUntil, step });
     }
     return notes;
   }
@@ -297,6 +348,8 @@ export class AudioEngine {
     let beatIndex = 0;
     let nextBeatTime = ctx.currentTime + 0.15;
     this.calBeatTimes = [];
+    this.calBeatDur = beatDur;
+    this.calFirstActiveTime = nextBeatTime + countIn * beatDur;
 
     const schedule = () => {
       const lookahead = 0.15;
@@ -414,6 +467,19 @@ export class AudioEngine {
     const nearestIdx = Math.round(elapsed / eighthDur);
     const nearestGridTime = this.gridAnchorTime + nearestIdx * eighthDur;
     const driftMs = Math.round((compensatedHitTime - nearestGridTime) * 1000);
+    const absDrift = Math.abs(driftMs);
+    if (absDrift <= 28) {
+      this.stats.perfect += 1;
+      this.stats.streak += 1;
+      if (this.stats.streak > this.stats.bestStreak) this.stats.bestStreak = this.stats.streak;
+    } else if (absDrift <= 65) {
+      this.stats.good += 1;
+      this.stats.streak += 1;
+      if (this.stats.streak > this.stats.bestStreak) this.stats.bestStreak = this.stats.streak;
+    } else {
+      this.stats.miss += 1;
+      this.stats.streak = 0;
+    }
 
     this.hits.push({ drum, driftMs, time: compensatedHitTime, velocity });
     if (this.hits.length > this.maxHitsWindow) {
@@ -430,6 +496,7 @@ export class AudioEngine {
         avgDriftMs: 0,
         absAvgDriftMs: 0,
         byDrum: {},
+        stats: { ...this.stats },
         bpm: this.bpm,
         genre: this.genre,
         kit: this.kit,
@@ -467,6 +534,7 @@ export class AudioEngine {
       avgDriftMs,
       absAvgDriftMs,
       byDrum,
+      stats: { ...this.stats },
       bpm: this.bpm,
       genre: this.genre,
       kit: this.kit,
@@ -479,7 +547,7 @@ export class AudioEngine {
       .map(([d, info]) => `${d}: ${info.avgDriftMs >= 0 ? "+" : ""}${info.avgDriftMs}ms (${info.hits} hits)`)
       .join(", ");
 
-    const base = `[TELEMETRY] Jam=${this.isPlaying ? "ON" : "OFF"} | BPM=${t.bpm} | Genre=${t.genre} | Kit=${t.kit} | Hits=${t.totalHits} | PocketScore=${t.pocketScore}% | AvgDrift=${t.avgDriftMs >= 0 ? "+" : ""}${t.avgDriftMs}ms (negative=rushing, positive=dragging) | PerDrum=[${drumParts || "none yet"}]`;
+    const base = `[TELEMETRY] Jam=${this.isPlaying ? "ON" : "OFF"} | BPM=${t.bpm} | Genre=${t.genre} | Kit=${t.kit} | Hits=${t.totalHits} | Perfect=${t.stats.perfect} Good=${t.stats.good} Miss=${t.stats.miss} Streak=${t.stats.streak} | PocketScore=${t.pocketScore}% | AvgDrift=${t.avgDriftMs >= 0 ? "+" : ""}${t.avgDriftMs}ms (negative=rushing, positive=dragging) | PerDrum=[${drumParts || "none yet"}]`;
 
     if (requestCoaching) {
       return `${base}\nGive me quick, specific live spoken drum coaching based on these exact numbers!`;
