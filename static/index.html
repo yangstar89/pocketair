@@ -1040,9 +1040,14 @@
       if (rawCal) applySavedCalibration(JSON.parse(rawCal), false);
     } catch {}
 
+    let lastUserHitTs = 0;
+    let pauseCoachedForTake = true;
+
     audio.onHitCallback = (drum, vel, isAuto, driftMs) => {
       vision.flashPad(drum, isAuto ? 0.75 : 1.0);
       if (!isAuto) {
+        lastUserHitTs = performance.now();
+        pauseCoachedForTake = false;
         updateTelemetryHud();
         if (driftMs !== null && driftMs !== undefined) {
           vision.showJudgement(drum, driftMs);
@@ -1133,6 +1138,30 @@
     // Attach fresh [TELEMETRY] + [MOTION] context directly when user clicks a chip or sends text
     // (No background 6s text polling -> Gemini speaks ONCE per request and never repeats itself!)
 
+    // Opportune-moment auto-coaching: if the drummer played 4+ hits and pauses for >= 3 seconds,
+    // Gemini 4 Live naturally jumps in ONCE with form + timing coaching (without pressing Stop Jam!)
+    setInterval(() => {
+      if (
+        gemini.connected &&
+        !calActive &&
+        !pauseCoachedForTake &&
+        audio.hits.length >= 4 &&
+        lastUserHitTs > 0 &&
+        performance.now() - lastUserHitTs >= 3000
+      ) {
+        pauseCoachedForTake = true;
+        if (vision.running) {
+          const snap = vision.captureFrameBase64();
+          if (snap) gemini.sendVideoFrame(snap);
+        }
+        addFeedMsg("user", "⏸ 3s pause detected — Gemini coaching...");
+        gemini.sendTelemetry(
+          `[POST-JAM DEBRIEF]\n${buildFullTelemetryPrompt(false)}\nI paused drumming for 3 seconds — give me quick, encouraging drum-teacher feedback on my form and timing, and call set_bpm if you recommend slowing down or speeding up!`,
+          true
+        );
+      }
+    }, 1000);
+
     setInterval(() => {
       if (gemini.connected && vision.running) {
         const snap = vision.captureFrameBase64();
@@ -1171,8 +1200,9 @@
         const hadHits = audio.hits.length >= 4;
         const debriefTelemetry = hadHits ? buildFullTelemetryPrompt(false) : null;
         audio.stopJam();
-        // Automatic post-jam drum teacher debrief when stopping a take!
-        if (gemini.connected && hadHits && debriefTelemetry) {
+        // Automatic post-jam drum teacher debrief when stopping a take (if not already coached on pause)
+        if (gemini.connected && hadHits && debriefTelemetry && !pauseCoachedForTake) {
+          pauseCoachedForTake = true;
           if (vision.running) {
             const snap = vision.captureFrameBase64();
             if (snap) gemini.sendVideoFrame(snap);
