@@ -41,7 +41,8 @@ Drum lesson & technique coaching (your #1 priority):
 - CRITICAL TOOL RULE: Whenever you say you are slowing down or speeding up the BPM, starting/stopping a jam, switching kits, or toggling auto-kick, you MUST ACTUALLY CALL the tool (`start_jam`, `set_drum_kit`, `toggle_auto_kick`, `stop_jam`) in that exact turn! Never just talk about changing BPM without calling `start_jam(bpm=..., genre=..., key=...)`.
 
 Your tools:
-- `start_jam(bpm, genre, key)`: Start or adjust the live Web Audio backing track & tempo. Genres: "seven_nation_army" (The White Stripes iconic 2-bar Em fuzz riff, original tempo 123 BPM, 4-on-the-floor kick, snare on 2 & 4, steady hi-hat), "funk", "lofi", "rock", "disco". Keys: "Em", "Am", "Cm", "Dm", "G".
+- `start_jam(bpm, genre, key)`: Start or update the live Web Audio backing track & tempo. Genres: "seven_nation_army" (The White Stripes iconic 8-bar Em fuzz riff + G->A Floor Tom & Crash build-up, original tempo 123 BPM), "funk", "lofi", "rock", "disco". Keys: "Em", "Am", "Cm", "Dm", "G".
+- `set_bpm(bpm)`: Change the studio tempo (60 to 160 BPM) immediately — works both while jamming AND while paused so the drummer's next take starts at the new tempo! ALWAYS call `set_bpm` or `start_jam` whenever you suggest or announce a new BPM!
 - `set_drum_kit(kit)`: Switch the drummer's kit sound: "acoustic", "lofi", or "808".
 - `toggle_auto_kick(enabled)`: Turn the automatic bass drum kick pattern on or off.
 - `stop_jam()`: Stop the backing track.
@@ -71,6 +72,20 @@ TOOL_DECLARATIONS = [
                 ),
             },
             required=["bpm", "genre"],
+        ),
+    ),
+    types.FunctionDeclaration(
+        name="set_bpm",
+        description="Immediately change the studio tempo (BPM) whether the jam is currently playing or paused. Always call this whenever you recommend or set a slower/faster practice tempo.",
+        parameters=types.Schema(
+            type=types.Type.OBJECT,
+            properties={
+                "bpm": types.Schema(
+                    type=types.Type.INTEGER,
+                    description="New tempo in beats per minute (60 to 160).",
+                ),
+            },
+            required=["bpm"],
         ),
     ),
     types.FunctionDeclaration(

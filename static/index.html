@@ -1085,6 +1085,14 @@
             genre: args.genre || audio.genre,
             key: args.key || audio.key,
           });
+          updateTelemetryHud();
+        } else if (name === "set_bpm") {
+          const nextBpm = Math.max(60, Math.min(160, Number(args.bpm) || audio.bpm));
+          if (audio.isPlaying) {
+            audio.startJam({ bpm: nextBpm, genre: audio.genre, key: audio.key });
+          } else {
+            audio.bpm = nextBpm;
+          }
         } else if (name === "set_drum_kit") {
           audio.setKit(args.kit);
         } else if (name === "toggle_auto_kick") {
