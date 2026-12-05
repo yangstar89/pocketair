@@ -1,6 +1,6 @@
 # PocketAir — Zero-Gear Air Drum Studio & Live AI Bandmate
 
-Play drums silently in any apartment (HDB/condo) with just a webcam and headphones, backed by a real-time **Gemini Live Audio** bandmate and rhythm coach.
+Play drums silently in any apartment with just a webcam and headphones, backed by a real-time **Gemini Live Audio** bandmate and rhythm coach.
 
 ## Design Philosophy: Natural Hand-Role Gestures (No Aiming at Circles)
 Real drummers play crossed-hand by muscle memory — they don't aim at floating circles on a screen:
@@ -39,3 +39,6 @@ gcloud run deploy pocketair \
 
 ## License
 MIT License — see [LICENSE](LICENSE).
+
+## Demo
+Demo Link: https://pocketair-mt32x7na7a-as.a.run.app/
